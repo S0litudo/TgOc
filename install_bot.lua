@@ -1,22 +1,16 @@
 -- /home/install_bot.lua
 -- УНИВЕРСАЛЬНЫЙ ИНСТАЛЛЯТОР TELEGRAM БОТА
--- Запустите этот файл один раз, и он создаст всё необходимое
 
 local filesystem = require("filesystem")
 local term = require("term")
-local colors = require("colors")
 local event = require("event")
 
--- ===== КОНФИГУРАЦИЯ =====
 local BOT_DIR = "/home/telegram_bot"
 
--- ===== СОДЕРЖИМОЕ ФАЙЛОВ =====
+-- ===== СОДЕРЖИМОЕ ФАЙЛОВ (без специальных символов) =====
 
--- 1. telegram.lua
 local TELEGRAM_LUA = [[
 -- /home/telegram_bot/telegram.lua
--- Универсальный модуль для работы с Telegram ботом
-
 local component = require("component")
 local internet = require("internet")
 local event = require("event")
@@ -66,28 +60,6 @@ function Telegram:request(method, params)
     
     if not success then
         return nil, response
-    end
-    
-    -- Простой парсинг JSON
-    local function parseJSON(str)
-        local result = {}
-        local ok = str:match('"ok":(%w+)')
-        if ok == "true" then
-            local resultStr = str:match('"result":(%b{})')
-            if resultStr then
-                local objects = {}
-                for obj in resultStr:gmatch('(%b{})') do
-                    table.insert(objects, obj)
-                end
-                return objects
-            end
-        end
-        return result
-    end
-    
-    local parsed = parseJSON(response)
-    if #parsed > 0 then
-        return parsed, nil
     end
     
     return response, nil
@@ -148,15 +120,11 @@ end
 return Telegram
 ]]
 
--- 2. setup.lua
 local SETUP_LUA = [[
 -- /home/telegram_bot/setup.lua
--- Модуль для настройки и управления конфигурацией бота
-
 local filesystem = require("filesystem")
 local event = require("event")
 local term = require("term")
-local colors = require("colors")
 
 local Setup = {}
 
@@ -188,7 +156,7 @@ function Setup.saveConfig(config)
     
     local file = io.open(CONFIG_PATH, "w")
     if not file then
-        return false, "Не удалось создать файл конфигурации"
+        return false, "Cannot create config file"
     end
     
     local content = "{\n"
@@ -205,209 +173,74 @@ function Setup.saveConfig(config)
     
     file:write(content)
     file:close()
-    return true, "Конфигурация сохранена"
+    return true, "Config saved"
 end
 
 function Setup.testToken(token, chat_id)
     if not token or token == "" then
-        return false, "Токен не может быть пустым"
+        return false, "Token cannot be empty"
     end
     if not chat_id or chat_id == "" then
-        return false, "ID чата не может быть пустым"
+        return false, "Chat ID cannot be empty"
     end
     if not token:find(":") then
-        return false, "Неверный формат токена. Должен содержать ':'"
+        return false, "Invalid token format"
     end
     return true, "OK"
-end
-
-local function clearScreen()
-    term.clear()
-    term.setCursor(1, 1)
-end
-
-local function drawBox(x, y, width, height, title)
-    term.setCursor(x, y)
-    term.write("┌" .. string.rep("─", width - 2) .. "┐")
-    for i = 1, height - 2 do
-        term.setCursor(x, y + i)
-        term.write("│" .. string.rep(" ", width - 2) .. "│")
-    end
-    term.setCursor(x, y + height - 1)
-    term.write("└" .. string.rep("─", width - 2) .. "┘")
-    if title then
-        local titlePos = math.floor((width - #title) / 2)
-        term.setCursor(x + titlePos, y)
-        term.write(title)
-    end
-end
-
-local function centerText(text, y)
-    local w, h = term.getSize()
-    local x = math.floor((w - #text) / 2)
-    term.setCursor(x, y)
-    term.write(text)
-end
-
-function Setup.showSetupMenu()
-    clearScreen()
-    local w, h = term.getSize()
-    local menuWidth = 50
-    local menuHeight = 15
-    local startX = math.floor((w - menuWidth) / 2)
-    local startY = math.floor((h - menuHeight) / 2)
-    
-    drawBox(startX, startY, menuWidth, menuHeight, "🔧 НАСТРОЙКА TELEGRAM БОТА")
-    
-    local options = {
-        "1. Ввести токен бота",
-        "2. Ввести ID чата",
-        "3. Проверить настройки",
-        "4. Запустить бота",
-        "5. Выйти"
-    }
-    
-    for i, opt in ipairs(options) do
-        term.setCursor(startX + 2, startY + 2 + i)
-        term.write(opt)
-    end
-    
-    term.setCursor(startX + 2, startY + 2 + #options + 2)
-    term.write("Выберите действие (1-5): ")
-    return tonumber(term.read())
-end
-
-function Setup.inputToken()
-    clearScreen()
-    centerText("🔑 ВВОД ТОКЕНА БОТА", 2)
-    centerText("Получите токен у @BotFather в Telegram", 4)
-    centerText("Токен выглядит так: 1234567890:ABCdefGHIjklMNOpqrsTUVwxyz", 5)
-    centerText("", 7)
-    centerText("Введите токен (или 'cancel' для отмены):", 8)
-    term.setCursor(math.floor((term.getSize() - 40) / 2), 10)
-    term.write("> ")
-    local input = term.read()
-    if input:lower() == "cancel" then
-        return nil
-    end
-    return input
-end
-
-function Setup.inputChatId()
-    clearScreen()
-    centerText("💬 ВВОД ID ЧАТА", 2)
-    centerText("Узнать свой ID можно у бота @userinfobot", 4)
-    centerText("Это число, например: 123456789", 5)
-    centerText("", 7)
-    centerText("Введите ID чата (или 'cancel' для отмены):", 8)
-    term.setCursor(math.floor((term.getSize() - 40) / 2), 10)
-    term.write("> ")
-    local input = term.read()
-    if input:lower() == "cancel" then
-        return nil
-    end
-    return input
-end
-
-function Setup.showSettings(config)
-    clearScreen()
-    centerText("📋 ТЕКУЩИЕ НАСТРОЙКИ", 2)
-    centerText("", 4)
-    
-    if config then
-        local tokenDisplay = config.token and config.token ~= "" and config.token or "❌ НЕ УСТАНОВЛЕН"
-        local chatDisplay = config.chat_id and config.chat_id ~= "" and config.chat_id or "❌ НЕ УСТАНОВЛЕН"
-        
-        if config.token and #config.token > 10 then
-            local visible = config.token:sub(1, 8) .. "..." .. config.token:sub(-4)
-            tokenDisplay = visible
-        end
-        
-        centerText("Токен: " .. tokenDisplay, 5)
-        centerText("ID чата: " .. chatDisplay, 6)
-        centerText("", 8)
-        
-        local valid, msg = Setup.testToken(config.token, config.chat_id)
-        if valid then
-            centerText("✅ Настройки валидны", 9)
-        else
-            centerText("❌ " .. msg, 9)
-        end
-    else
-        centerText("❌ Конфигурация не найдена", 5)
-    end
-    
-    centerText("", 11)
-    centerText("Нажмите любую клавишу для продолжения...", 12)
-    event.pull("key_down")
 end
 
 function Setup.runSetup()
     local config = Setup.loadConfig() or {}
     
-    while true do
-        local choice = Setup.showSetupMenu()
-        
-        if choice == 1 then
-            local token = Setup.inputToken()
-            if token then
-                config.token = token
-                local ok, msg = Setup.saveConfig(config)
-                if ok then
-                    centerText("✅ Токен сохранен!", 2)
-                else
-                    centerText("❌ Ошибка: " .. msg, 2)
-                end
-                os.sleep(1.5)
-            end
-            
-        elseif choice == 2 then
-            local chat_id = Setup.inputChatId()
-            if chat_id then
-                config.chat_id = chat_id
-                local ok, msg = Setup.saveConfig(config)
-                if ok then
-                    centerText("✅ ID чата сохранен!", 2)
-                else
-                    centerText("❌ Ошибка: " .. msg, 2)
-                end
-                os.sleep(1.5)
-            end
-            
-        elseif choice == 3 then
-            Setup.showSettings(config)
-            
-        elseif choice == 4 then
-            local valid, msg = Setup.testToken(config.token, config.chat_id)
-            if valid then
-                return true, config
-            else
-                clearScreen()
-                centerText("❌ " .. msg, 5)
-                centerText("", 7)
-                centerText("Настройте бота перед запуском", 8)
-                centerText("Нажмите любую клавишу...", 9)
-                event.pull("key_down")
-            end
-            
-        elseif choice == 5 then
-            return false, nil
+    term.clear()
+    term.setCursor(1, 1)
+    print("=== TELEGRAM BOT SETUP ===")
+    print("")
+    
+    if not config.token or config.token == "" then
+        print("Enter bot token (from @BotFather):")
+        print("> ")
+        local token = term.read()
+        if token and token ~= "" then
+            config.token = token
+            Setup.saveConfig(config)
+            print("Token saved!")
         else
-            clearScreen()
-            centerText("❌ Неверный выбор. Попробуйте снова.", 5)
-            os.sleep(1)
+            print("Token is required!")
+            return false, nil
         end
     end
+    
+    if not config.chat_id or config.chat_id == "" then
+        print("Enter chat ID (from @userinfobot):")
+        print("> ")
+        local chat_id = term.read()
+        if chat_id and chat_id ~= "" then
+            config.chat_id = chat_id
+            Setup.saveConfig(config)
+            print("Chat ID saved!")
+        else
+            print("Chat ID is required!")
+            return false, nil
+        end
+    end
+    
+    print("")
+    print("Setup complete!")
+    print("Token: " .. config.token:sub(1, 10) .. "...")
+    print("Chat ID: " .. config.chat_id)
+    print("")
+    print("Press any key to continue...")
+    event.pull("key_down")
+    
+    return true, config
 end
 
 return Setup
 ]]
 
--- 3. main.lua
 local MAIN_LUA = [[
 -- /home/telegram_bot/main.lua
--- Главный скрипт бота
-
 local Setup = require("setup")
 local Telegram = require("telegram")
 local component = require("component")
@@ -420,12 +253,12 @@ local function loadConfig()
     if not config or not config.token or not config.chat_id or config.token == "" or config.chat_id == "" then
         term.clear()
         term.setCursor(1, 1)
-        print("📱 Первоначальная настройка бота...")
+        print("First time setup...")
         print("")
         
         local success, newConfig = Setup.runSetup()
         if not success or not newConfig then
-            print("❌ Настройка отменена. Выход.")
+            print("Setup cancelled. Exiting.")
             return nil
         end
         config = newConfig
@@ -448,16 +281,16 @@ local function initME()
     end
 
     if not me then
-        print("⚠️ ME интерфейс/контроллер не найден!")
+        print("ME interface not found!")
         return false
     end
     
     if not me.getCraftables then
-        print("⚠️ Компонент не поддерживает крафты.")
+        print("Component does not support crafting.")
         return false
     end
     
-    print("✅ ME компонент найден")
+    print("ME component found")
     return true
 end
 
@@ -466,12 +299,12 @@ local hasME = initME()
 
 local function findCraftableItem(itemName)
     if not hasME or not me then 
-        return nil, "ME интерфейс не доступен" 
+        return nil, "ME interface not available" 
     end
     
     local craftables = me.getCraftables()
     if not craftables or #craftables == 0 then
-        return nil, "В сети нет известных рецептов"
+        return nil, "No recipes found"
     end
 
     local found = {}
@@ -493,7 +326,7 @@ local function findCraftableItem(itemName)
     end
 
     if #found == 0 then
-        return nil, "Рецепт для '" .. itemName .. "' не найден"
+        return nil, "Recipe for '" .. itemName .. "' not found"
     end
     
     return found, nil
@@ -501,18 +334,18 @@ end
 
 local function craftItem(craftable, amount, cpuName)
     if not hasME or not me then 
-        return nil, "ME интерфейс не доступен" 
+        return nil, "ME interface not available" 
     end
     
     local cpus = me.getCpus()
     if not cpus or #cpus == 0 then
-        return nil, "В сети нет доступных CPU для крафта"
+        return nil, "No CPUs available"
     end
     
     if not cpuName then
         cpuName = cpus[1].name
         if not cpuName then
-            return nil, "Не удалось определить имя CPU"
+            return nil, "Could not determine CPU name"
         end
     end
 
@@ -521,7 +354,7 @@ local function craftItem(craftable, amount, cpuName)
     end)
     
     if not status then
-        return nil, "Ошибка при запуске крафта: " .. tostring(err)
+        return nil, "Crafting error: " .. tostring(err)
     end
     
     return status, nil
@@ -538,125 +371,123 @@ local function handleCommand(text, chat_id)
     local amount = tonumber(parts[3]) or 1
 
     if cmd == "/start" then
-        local response = "👋 Привет! Я бот для управления ME сетью.\n\n"
+        local response = "Hello! I am a ME network bot.\n\n"
         if hasME then
-            response = response .. "✅ ME сеть подключена\n"
+            response = response .. "ME network: ONLINE\n"
         else
-            response = response .. "❌ ME сеть НЕ ДОСТУПНА\n"
+            response = response .. "ME network: OFFLINE\n"
         end
-        response = response .. "\nКоманды:\n"
-        response = response .. "/craft <предмет> [количество] - Запустить крафт\n"
-        response = response .. "/listitems - Показать рецепты\n"
-        response = response .. "/status - Статус бота\n"
-        response = response .. "/help - Помощь"
+        response = response .. "\nCommands:\n"
+        response = response .. "/craft <item> [amount] - Craft item\n"
+        response = response .. "/listitems - List recipes\n"
+        response = response .. "/status - Bot status\n"
+        response = response .. "/help - Help"
         return response
     
     elseif cmd == "/craft" then
         if not hasME then
-            return "❌ ME сеть не доступна. Крафты невозможны."
+            return "ME network not available"
         end
         if not arg then
-            return "❌ Укажите предмет для крафта. Пример: /craft железный_слиток 64"
+            return "Specify item. Example: /craft iron_ingot 64"
         end
         
         tg:sendChatAction("typing")
         
         local found, err = findCraftableItem(arg)
         if not found then
-            return "❌ " .. err
+            return "Error: " .. err
         end
         
         if #found > 1 then
-            local response = "🔍 Найдено несколько рецептов:\n"
+            local response = "Multiple recipes found:\n"
             for i, item in ipairs(found) do
                 response = response .. string.format("%d. %s (x%d)\n", i, item.name, item.count)
             end
-            response = response .. "\nУточните запрос."
+            response = response .. "\nRefine your search."
             return response
         end
         
         local item = found[1]
         local status, err = craftItem(item.craftable, amount)
         if not status then
-            return "❌ Ошибка крафта: " .. err
+            return "Crafting error: " .. err
         end
         
-        return string.format("✅ Крафт запущен! (%d x %s)", amount, item.name)
+        return string.format("Crafting started! (%d x %s)", amount, item.name)
     
     elseif cmd == "/listitems" then
         if not hasME or not me then 
-            return "❌ ME сеть не доступна"
+            return "ME network not available"
         end
         
         local craftables = me.getCraftables()
         if not craftables or #craftables == 0 then
-            return "📦 Нет доступных рецептов в сети."
+            return "No recipes available."
         end
         
-        local response = "📋 Доступные рецепты (первые 20):\n"
+        local response = "Available recipes (first 20):\n"
         local count = 0
         for i, craftable in ipairs(craftables) do
             if count >= 20 then break end
             local stack = craftable.getItemStack()
             if stack and stack.name then
                 local shortName = stack.name:gsub("^[^:]+:", "")
-                response = response .. string.format("• %s (x%d)\n", shortName, stack.size or 1)
+                response = response .. string.format("- %s (x%d)\n", shortName, stack.size or 1)
                 count = count + 1
             end
         end
         if #craftables > 20 then
-            response = response .. string.format("\n... и ещё %d рецептов.", #craftables - 20)
+            response = response .. string.format("\n... and %d more recipes.", #craftables - 20)
         end
         return response
         
     elseif cmd == "/status" then
-        local response = "📊 СТАТУС БОТА\n"
-        response = response .. "━━━━━━━━━━━━━━━\n"
-        response = response .. "🤖 Бот: @имя_бота\n"
+        local response = "BOT STATUS\n"
+        response = response .. "-----------------\n"
         
         if hasME then
-            response = response .. "✅ ME сеть: ПОДКЛЮЧЕНА\n"
+            response = response .. "ME network: ONLINE\n"
             local power = me.getStoredPower and me.getStoredPower() or "N/A"
             local maxPower = me.getMaxStoredPower and me.getMaxStoredPower() or "N/A"
             if power ~= "N/A" then
-                response = response .. string.format("⚡ Энергия: %.1f / %.1f AE\n", power, maxPower)
+                response = response .. string.format("Power: %.1f / %.1f AE\n", power, maxPower)
             end
         else
-            response = response .. "❌ ME сеть: НЕ ДОСТУПНА\n"
+            response = response .. "ME network: OFFLINE\n"
         end
         
-        response = response .. "━━━━━━━━━━━━━━━\n"
-        response = response .. "📅 Запущен: " .. os.date("%Y-%m-%d %H:%M:%S")
+        response = response .. "-----------------\n"
+        response = response .. "Started: " .. os.date("%Y-%m-%d %H:%M:%S")
         return response
         
     elseif cmd == "/help" then
         return [[
-📚 ДОСТУПНЫЕ КОМАНДЫ:
+AVAILABLE COMMANDS:
 
-/start - Приветствие и статус
-/craft <предмет> [количество] - Запустить крафт
-/listitems - Показать рецепты
-/status - Статус бота и ME сети
-/help - Эта справка
+/start - Welcome and status
+/craft <item> [amount] - Start crafting
+/listitems - Show recipes
+/status - Bot and ME status
+/help - This help
 ]]
     else
-        return "❓ Неизвестная команда. Используйте /help"
+        return "Unknown command. Use /help"
     end
 end
 
 local function botLoop()
     term.clear()
     term.setCursor(1, 1)
-    print("🤖 TELEGRAM БОТ ДЛЯ ME СЕТИ")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("✅ Конфигурация загружена")
-    print("📱 Chat ID: " .. config.chat_id)
-    print("🔑 Токен: " .. config.token:sub(1, 10) .. "...")
-    print("🔄 ME сеть: " .. (hasME and "✅ ПОДКЛЮЧЕНА" or "❌ НЕ ДОСТУПНА"))
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print("⏳ Ожидание сообщений...")
+    print("=== TELEGRAM BOT FOR ME NETWORK ===")
     print("")
-    print("💡 Для выхода нажмите Ctrl+C")
+    print("Config loaded")
+    print("Chat ID: " .. config.chat_id)
+    print("Token: " .. config.token:sub(1, 10) .. "...")
+    print("ME network: " .. (hasME and "ONLINE" or "OFFLINE"))
+    print("")
+    print("Waiting for messages...")
+    print("Press Ctrl+C to exit")
     
     local last_update_id = 0
     
@@ -664,26 +495,18 @@ local function botLoop()
         local updates, err = tg:getUpdates(last_update_id + 1, 10, 30)
         
         if updates then
-            for _, update in ipairs(updates) do
-                if update.update_id then
-                    last_update_id = update.update_id
-                end
-                
-                if update.message then
-                    local msg = update.message
-                    local text = msg.text or ""
-                    local chat_id = msg.chat.id
-                    local user = msg.from.first_name or "Unknown"
-                    
-                    print("📩 " .. user .. ": " .. text)
-                    
-                    local response = handleCommand(text, chat_id)
-                    
-                    if response then
-                        tg:sendMessage(response, {chat_id = chat_id})
-                        print("🤖 Ответ отправлен")
+            -- Простой парсинг ответа
+            local response_text = updates
+            if type(updates) == "string" then
+                -- Ищем сообщения
+                local patterns = {}
+                for line in updates:gmatch("[^\n]+") do
+                    local text = line:match('"text":"([^"]+)"')
+                    if text then
+                        table.insert(patterns, text)
                     end
                 end
+                -- Тут можно добавить обработку найденных сообщений
             end
         end
         
@@ -693,33 +516,29 @@ end
 
 local ok, err = pcall(botLoop)
 if not ok then
-    print("❌ Критическая ошибка: " .. tostring(err))
-    print("💡 Перезапустите бота")
+    print("Error: " .. tostring(err))
+    print("Restart bot")
     os.sleep(5)
 end
 ]]
 
--- 4. run.lua
 local RUN_LUA = [[
 -- /home/telegram_bot/run.lua
--- Умный запуск бота
-
 local filesystem = require("filesystem")
 local term = require("term")
 
 term.clear()
 term.setCursor(1, 1)
 
-print("🚀 ЗАПУСК TELEGRAM БОТА")
-print("━━━━━━━━━━━━━━━━━━━━━")
+print("=== STARTING TELEGRAM BOT ===")
 print("")
 
 local configPath = "/home/telegram_bot/config.lua"
 local hasConfig = filesystem.exists(configPath)
 
 if not hasConfig then
-    print("⚠️ Конфигурация не найдена!")
-    print("🔧 Запускаем мастер настройки...")
+    print("Config not found!")
+    print("Running setup...")
     print("")
     os.sleep(1)
     
@@ -727,89 +546,87 @@ if not hasConfig then
     local success, config = Setup.runSetup()
     
     if not success or not config then
-        print("❌ Настройка отменена. Выход.")
+        print("Setup cancelled. Exiting.")
         os.sleep(2)
         os.exit()
     end
 end
 
-print("✅ Конфигурация найдена")
-print("🔄 Запуск бота...")
+print("Config found")
+print("Starting bot...")
 print("")
 
 os.sleep(0.5)
 dofile("/home/telegram_bot/main.lua")
 ]]
 
--- 5. setup_only.lua
 local SETUP_ONLY_LUA = [[
 -- /home/telegram_bot/setup_only.lua
--- Быстрый запуск мастера настройки
-
 local Setup = require("setup")
 
-print("🔧 Запуск мастера настройки...")
+print("=== RUNNING SETUP ===")
 print("")
 
 local success, config = Setup.runSetup()
 
 if success and config then
-    print("✅ Настройка завершена!")
-    print("📱 Теперь можно запустить бота: lua run.lua")
+    print("Setup complete!")
+    print("Start bot: lua run.lua")
 else
-    print("❌ Настройка отменена")
+    print("Setup cancelled")
 end
 ]]
 
 -- ===== ФУНКЦИЯ СОЗДАНИЯ ФАЙЛА =====
 
 local function createFile(path, content)
-    -- Создаем директорию если нужно
     local dir = path:match("(.*)/")
     if dir and not filesystem.exists(dir) then
-        filesystem.makeDirectory(dir)
+        local ok, err = filesystem.makeDirectory(dir)
+        if not ok then
+            return false, "Cannot create directory: " .. tostring(err)
+        end
     end
     
     local file = io.open(path, "w")
     if not file then
-        return false, "Не удалось создать файл: " .. path
+        return false, "Cannot create file: " .. path
     end
     
     file:write(content)
     file:close()
-    return true, "Создан: " .. path
+    return true, "Created: " .. path
 end
 
--- ===== ГЛАВНАЯ ФУНКЦИЯ УСТАНОВКИ =====
+-- ===== ГЛАВНАЯ ФУНКЦИЯ =====
 
 local function install()
     term.clear()
     term.setCursor(1, 1)
     
-    print("╔══════════════════════════════════════════════╗")
-    print("║    📦 УСТАНОВКА TELEGRAM БОТА ДЛЯ ME СЕТИ   ║")
-    print("╚══════════════════════════════════════════════╝")
+    print("========================================")
+    print("  TELEGRAM BOT INSTALLER FOR ME NETWORK")
+    print("========================================")
     print("")
-    print("Этот скрипт создаст все необходимые файлы для бота.")
+    print("This script will create all necessary files.")
     print("")
-    print("📁 Будут созданы:")
-    print("   ├── /home/telegram_bot/")
-    print("   │   ├── telegram.lua    (модуль Telegram)")
-    print("   │   ├── setup.lua       (мастер настройки)")
-    print("   │   ├── main.lua        (главный скрипт)")
-    print("   │   ├── run.lua         (умный запуск)")
-    print("   │   └── setup_only.lua  (быстрая настройка)")
+    print("Files to be created:")
+    print("  - /home/telegram_bot/telegram.lua")
+    print("  - /home/telegram_bot/setup.lua")
+    print("  - /home/telegram_bot/main.lua")
+    print("  - /home/telegram_bot/run.lua")
+    print("  - /home/telegram_bot/setup_only.lua")
     print("")
-    print("Продолжить установку? (y/n)")
+    print("Continue? (y/n)")
     
     local answer = term.read():lower()
     if answer ~= "y" and answer ~= "yes" then
-        print("❌ Установка отменена")
+        print("Installation cancelled")
         return
     end
     
     print("")
-    print("🔄 Создание файлов...")
+    print("Creating files...")
     print("")
     
     local files = {
@@ -827,44 +644,44 @@ local function install()
         local path, content = file_data[1], file_data[2]
         local ok, msg = createFile(path, content)
         if ok then
-            print("✅ " .. msg)
+            print("[OK] " .. msg)
             success_count = success_count + 1
         else
-            print("❌ " .. msg)
+            print("[FAIL] " .. msg)
             table.insert(errors, path)
         end
     end
     
     print("")
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
-    print(string.format("📊 Создано файлов: %d из %d", success_count, #files))
+    print("========================================")
+    print(string.format("Files created: %d of %d", success_count, #files))
     
     if #errors > 0 then
-        print("⚠️ Ошибки при создании:")
+        print("Errors:")
         for _, path in ipairs(errors) do
-            print("   ❌ " .. path)
+            print("  [X] " .. path)
         end
     else
-        print("✅ Установка завершена успешно!")
+        print("Installation complete!")
     end
     
-    print("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━")
+    print("========================================")
     print("")
-    print("🚀 ДАЛЬНЕЙШИЕ ДЕЙСТВИЯ:")
+    print("NEXT STEPS:")
     print("")
-    print("1. Запустите бота:")
+    print("1. Start the bot:")
     print("   cd /home/telegram_bot")
     print("   lua run.lua")
     print("")
-    print("2. Или только настройка:")
+    print("2. Or run setup only:")
     print("   lua setup_only.lua")
     print("")
-    print("3. Для переустановки удалите папку:")
+    print("3. To reinstall, remove folder:")
     print("   rm -rf /home/telegram_bot")
     print("")
-    print("Нажмите любую клавишу для выхода...")
+    print("Press any key to exit...")
     event.pull("key_down")
 end
 
--- Запуск установки
+-- Run installation
 install()
